@@ -1,0 +1,14 @@
+services:
+  agent:
+    build: { context: ., dockerfile: agent/Dockerfile }
+    restart: unless-stopped
+    environment:
+      OBSIDIAN_VAULTS: "My Vault"          # CSV or JSON: ["A",{"name":"B","password":"e2e-pw"}]
+      DEBOUNCE_SECONDS: "10"
+      # OPENCODE_MODEL: anthropic/claude-sonnet-4-5
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - vaults:/vaults
+      - home:/root          # persists `ob login` session + opencode state
+      # - ./opencode.json:/root/.config/opencode/opencode.json:ro
+volumes: { vaults: {}, home: {} }

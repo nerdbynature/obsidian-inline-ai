@@ -1,0 +1,7 @@
+.inline-ai { border-left: 4px solid var(--interactive-accent); border-radius: 6px; padding: 8px 12px; margin: 8px 0; background: var(--background-secondary); }
+.inline-ai-question { border-left-color: var(--color-orange); }
+.inline-ai-label { font-size: var(--font-smaller); color: var(--text-muted); margin-bottom: 4px; }
+.inline-ai-body { white-space: pre-wrap; }
+.inline-ai-options { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; align-items: flex-start; }
+.inline-ai-answer { display: flex; gap: 6px; margin-top: 6px; }
+.inline-ai-answer input { flex: 1; }
