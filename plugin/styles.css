@@ -1,7 +1,15 @@
-.inline-ai { border-left: 4px solid var(--interactive-accent); border-radius: 6px; padding: 8px 12px; margin: 8px 0; background: var(--background-secondary); }
+/* Live Preview wraps rendered code blocks in a padded, bordered frame: strip it so our box fills it exactly. */
+.cm-embed-block:has(.inline-ai) { background: transparent !important; border: none !important; padding: 0 !important; box-shadow: none !important; }
+.inline-ai { border-left: 4px solid var(--interactive-accent); padding: 8px 12px; margin: 0; background: var(--background-secondary); border-radius: 6px; }
 .inline-ai-question { border-left-color: var(--color-orange); }
 .inline-ai-label { font-size: var(--font-smaller); color: var(--text-muted); margin-bottom: 4px; }
 .inline-ai-body { white-space: pre-wrap; }
+.inline-ai-textarea { width: 100%; min-height: 2.5em; resize: none; overflow: hidden; background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-radius: 4px; padding: 6px 8px; font-family: var(--font-text); }
 .inline-ai-options { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; align-items: flex-start; }
 .inline-ai-answer { display: flex; gap: 6px; margin-top: 6px; }
 .inline-ai-answer input { flex: 1; }
+.inline-ai-options { align-items: stretch; }
+.inline-ai-options button { align-self: flex-start; }
+.inline-ai-input { width: 100%; }
+.inline-ai-answer { justify-content: flex-end; }
+.inline-ai-status { margin-top: 6px; font-size: var(--font-smaller); color: var(--color-green); }

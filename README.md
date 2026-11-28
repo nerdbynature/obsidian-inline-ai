@@ -151,7 +151,7 @@ A:
 ```
 ````
 
-Multiple choice. Click an option to write its letter after `A:`. Option `d)` with empty text means "own answer":
+Multiple choice. Click an option to write its letter after `A:`. An option with empty text (here `d)`) becomes an "own answer" field. Without an empty option, the user must pick one of the listed choices:
 
 ````
 ```question
@@ -160,7 +160,7 @@ Which format?
 a) Table
 b) Bullet list
 c) Prose
-d) (empty means own answer)
+d)
 
 A:
 ```

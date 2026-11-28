@@ -30,7 +30,7 @@ A:
 ```
 ````
 
-Multiple choice (always include `d)` as the "own answer" option):
+Multiple choice. Add a final option with an empty label (e.g. `d)`) ONLY if a free-text own answer is acceptable; without one the user must pick a listed option:
 ````
 ```question
 Which format?
@@ -38,7 +38,7 @@ Which format?
 a) Table
 b) Bullet list
 c) Prose
-d) (empty means own answer)
+d) 
 
 A:
 ```

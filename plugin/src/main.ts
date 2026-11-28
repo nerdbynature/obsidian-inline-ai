@@ -3,10 +3,21 @@ import { parseQuestion, setAnswer } from "./parse";
 
 export default class InlineAIPlugin extends Plugin {
   async onload() {
-    this.registerMarkdownCodeBlockProcessor("comment", (src, el) => {
+    this.registerMarkdownCodeBlockProcessor("comment", (src, el, ctx) => {
       const box = el.createDiv({ cls: "inline-ai inline-ai-comment" });
       box.createDiv({ cls: "inline-ai-label", text: "💬 Comment for agent" });
-      box.createDiv({ cls: "inline-ai-body", text: src.trim() });
+      const area = box.createEl("textarea", { cls: "inline-ai-textarea", attr: { placeholder: "Write your instruction for the agent…", rows: "1" } });
+      const original = src.replace(/\s+$/, "");
+      area.value = original;
+      const fit = () => { area.style.height = "auto"; area.style.height = area.scrollHeight + "px"; };
+      area.addEventListener("input", fit);
+      setTimeout(fit, 0);
+      // Save on blur (saving re-renders the block, so not on every keystroke).
+      area.addEventListener("blur", () => {
+        const text = area.value.replace(/```/g, "'''").replace(/\s+$/, "");
+        if (text !== original) void this.writeBody(el, ctx, () => text);
+      });
+      area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) area.blur(); });
     });
 
     this.registerMarkdownCodeBlockProcessor("question", (src, el, ctx) => {
@@ -15,31 +26,47 @@ export default class InlineAIPlugin extends Plugin {
       box.createDiv({ cls: "inline-ai-label", text: "❓ Question from agent" });
       box.createDiv({ cls: "inline-ai-body", text: q.text });
 
-      const save = (answer: string) => this.writeAnswer(el, ctx, answer);
+      const save = async (answer: string) => {
+        await this.writeBody(el, ctx, (body) => setAnswer(body, answer));
+        new Notice("Inline AI: answer saved ✓");
+      };
+
+      const isOwn = (label: string) => !label.replace(/\(.*\)/, "").trim(); // empty / "(empty means own answer)"
+      const hasOwn = !q.options.length || q.options.some((o) => isOwn(o.label));
+      const picked = q.options.find((o) => !isOwn(o.label) && o.letter === q.answer);
+
+      let input: HTMLInputElement | undefined;
+      const makeInput = (parent: HTMLElement) => {
+        input = parent.createEl("input", { type: "text", cls: "inline-ai-input", placeholder: q.options.length ? "Own answer…" : "Your answer…" });
+        if (q.answer && !picked) input.value = q.answer;
+        input.onkeydown = (e) => { if (e.key === "Enter") submit(); };
+      };
+      const submit = () => { const v = input?.value.trim(); if (v) void save(v); };
 
       if (q.options.length) {
         const list = box.createDiv({ cls: "inline-ai-options" });
         for (const o of q.options) {
-          const own = o.letter === "d" && !o.label.replace(/\(.*\)/, "").trim();
-          const btn = list.createEl("button", { text: `${o.letter}) ${o.label}`, cls: q.answer === o.letter ? "mod-cta" : "" });
-          if (!own) btn.onclick = () => save(o.letter);
-          else btn.onclick = () => input.focus();
+          if (isOwn(o.label)) { makeInput(list); continue; } // own-answer slot: input takes its place
+          const btn = list.createEl("button", { text: `${o.letter}) ${o.label}`, cls: picked === o ? "mod-cta" : "" });
+          btn.onclick = () => void save(o.letter);
         }
+      } else {
+        makeInput(box.createDiv({ cls: "inline-ai-options" }));
       }
-      const row = box.createDiv({ cls: "inline-ai-answer" });
-      const input = row.createEl("input", { type: "text", placeholder: q.options.length ? "Own answer…" : "Your answer…" });
-      if (!/^[a-d]$/.test(q.answer) || !q.options.length) input.value = q.answer;
-      const ok = row.createEl("button", { text: "Answer" });
-      const submit = () => input.value.trim() && save(input.value.trim());
-      ok.onclick = submit;
-      input.onkeydown = (e) => e.key === "Enter" && submit();
+
+      if (hasOwn) {
+        const row = box.createDiv({ cls: "inline-ai-answer" });
+        const ok = row.createEl("button", { text: q.answer ? "Update answer" : "Answer", cls: "mod-cta" });
+        ok.onclick = () => { ok.setText("Saving…"); ok.disabled = true; submit(); setTimeout(() => { ok.setText("Answer"); ok.disabled = false; }, 1500); };
+      }
+      if (q.answer) box.createDiv({ cls: "inline-ai-status", text: `✓ Answered: ${q.answer}` });
     });
 
     this.addCommand({ id: "insert-comment", name: "Insert comment block", editorCallback: (ed) => ed.replaceSelection("```comment\n\n```\n") });
     this.addCommand({ id: "insert-tag", name: "Insert #inline-ai tag", editorCallback: (ed) => ed.replaceSelection("#inline-ai ") });
   }
 
-  private async writeAnswer(el: HTMLElement, ctx: MarkdownPostProcessorContext, answer: string) {
+  private async writeBody(el: HTMLElement, ctx: MarkdownPostProcessorContext, transform: (body: string) => string) {
     const info = ctx.getSectionInfo(el);
     const file = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
     if (!info || !(file instanceof TFile)) return new Notice("Inline AI: cannot locate block");
@@ -47,7 +74,7 @@ export default class InlineAIPlugin extends Plugin {
       const lines = data.split("\n");
       // section lines: fence open at lineStart, close at lineEnd
       const body = lines.slice(info.lineStart + 1, info.lineEnd).join("\n");
-      const updated = setAnswer(body, answer).split("\n");
+      const updated = transform(body).split("\n");
       lines.splice(info.lineStart + 1, info.lineEnd - info.lineStart - 1, ...updated);
       return lines.join("\n");
     });
