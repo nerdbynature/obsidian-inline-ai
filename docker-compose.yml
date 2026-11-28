@@ -1,6 +1,7 @@
 services:
   agent:
-    build: { context: ., dockerfile: agent/Dockerfile }
+    image: ghcr.io/nerdbynature/obsidian-inline-ai-agent:latest
+    # build: { context: ., dockerfile: agent/Dockerfile }   # build locally instead
     restart: unless-stopped
     environment:
       OBSIDIAN_VAULTS: "My Vault"          # CSV or JSON: ["A",{"name":"B","password":"e2e-pw"}]
