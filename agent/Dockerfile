@@ -1,5 +1,6 @@
-FROM debian:trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm ca-certificates git \
+# Debian trixie slim with Node 22 (obsidian-headless requires Node >= 22)
+FROM node:22-trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git \
  && rm -rf /var/lib/apt/lists/*
 RUN npm install -g obsidian-headless opencode-ai
 WORKDIR /app
