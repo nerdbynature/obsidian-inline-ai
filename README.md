@@ -69,7 +69,7 @@ mkdir inline-ai && cd inline-ai
 curl -O https://raw.githubusercontent.com/nerdbynature/obsidian-inline-ai/main/docker-compose.yml
 ```
 
-The agent image is published at `ghcr.io/nerdbynature/obsidian-inline-ai-agent` (linux/amd64 and linux/arm64) and is pulled automatically. Tags: `latest` (main branch), `X.Y.Z` / `X.Y` (releases).
+The agent image is published at `ghcr.io/nerdbynature/obsidian-inline-ai-agent` (linux/amd64 and linux/arm64) and is pulled automatically. Images are built for releases only. Tags: `latest` (the newest release), `X.Y.Z` and `X.Y`.
 
 ### Step 3: Configure the agent
 
@@ -375,7 +375,7 @@ GitHub Actions workflows in `.github/workflows/`:
 | Workflow | Trigger | Result |
 |----------|---------|--------|
 | `ci.yml` | pull requests, pushes to `main` | Runs tests and builds the plugin. |
-| `agent-image.yml` | pushes to `main` that touch `agent/` or `skill/`, tags `v*` | Builds a multi-arch image and pushes it to `ghcr.io/nerdbynature/obsidian-inline-ai-agent`. |
+| `agent-image.yml` | tags `v*` (or manual run) | Builds a multi-arch image and pushes it to `ghcr.io/nerdbynature/obsidian-inline-ai-agent` as `latest`, `X.Y.Z` and `X.Y`. |
 | `release.yml` | tags `v*` | Builds the plugin and creates a GitHub release with `main.js`, `manifest.json`, `styles.css` and a zip. |
 
 To release, run `make release VERSION=0.2.0` from a clean `main` branch. It bumps the version, runs the tests, commits, tags `v0.2.0` and pushes. The release workflow fails if the tag does not match `manifest.json`. After the first image push, make the GHCR package public under the repository's **Packages** settings so others can pull it without logging in.
