@@ -14,18 +14,19 @@ const OPENCODE_CMD = process.env.OPENCODE_CMD ?? "opencode";
 const OPENCODE_MODEL = process.env.OPENCODE_MODEL; // e.g. anthropic/claude-sonnet-4-5
 const DEVICE_NAME = process.env.DEVICE_NAME ?? "inline-ai-agent";
 
-interface VaultCfg { name: string; password?: string }
+export interface VaultCfg { name: string }
 
-/** OBSIDIAN_VAULTS: JSON array (["A", {"name":"B","password":"x"}]) or CSV "A,B". */
+/** OBSIDIAN_VAULTS: comma separated vault names, e.g. "Work,Personal". */
 export function parseVaults(raw: string | undefined): VaultCfg[] {
-  if (!raw?.trim()) return [];
-  if (raw.trim().startsWith("[")) {
-    return (JSON.parse(raw) as (string | VaultCfg)[]).map((v) => (typeof v === "string" ? { name: v } : v));
-  }
-  return raw.split(",").map((s) => s.trim()).filter(Boolean).map((name) => ({ name }));
+  return (raw ?? "").split(",").map((n) => n.trim()).filter(Boolean).map((name) => ({ name }));
 }
 
 const log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a);
+
+/** E2E password from VAULT_PASSWORD_<NAME> (name upper-cased, non-alphanumerics become _). */
+export function vaultPassword(v: VaultCfg): string | undefined {
+  return process.env[`VAULT_PASSWORD_${v.name.toUpperCase().replace(/\W/g, "_")}`] || undefined;
+}
 
 async function setupVault(v: VaultCfg): Promise<string> {
   const dir = path.join(VAULTS_DIR, v.name);
@@ -33,11 +34,22 @@ async function setupVault(v: VaultCfg): Promise<string> {
   let local = "";
   try { local = (await sh("ob", ["sync-list-local"])).stdout; } catch { /* none yet */ }
   if (!local.includes(dir)) {
-    const pw = v.password ?? process.env[`VAULT_PASSWORD_${v.name.toUpperCase().replace(/\W/g, "_")}`];
+    const pw = vaultPassword(v);
     const args = ["sync-setup", "--vault", v.name, "--path", dir, "--device-name", DEVICE_NAME];
     if (pw) args.push("--password", pw);
     log("setting up", v.name);
-    await sh("ob", args);
+    // Close stdin so a missing password fails fast instead of hanging on an interactive prompt.
+    const run = sh("ob", args);
+    run.child.stdin?.end();
+    try {
+      const { stdout } = await run;
+      if (stdout.trim()) log(stdout.trim());
+    } catch (e) {
+      const err = e as { stderr?: string; message: string };
+      log(`sync-setup failed for "${v.name}":`, (err.stderr || err.message).trim());
+      if (!pw) log(`If "${v.name}" is end-to-end encrypted, set its password (see README: VAULT_PASSWORD_<NAME>).`);
+      throw e;
+    }
   }
   return dir;
 }
@@ -105,6 +117,10 @@ async function main() {
   installSkill();
   const vaults = parseVaults(process.env.OBSIDIAN_VAULTS);
   if (!vaults.length) { log("OBSIDIAN_VAULTS is empty"); process.exit(1); }
+  log(`detected ${vaults.length} vault(s):`);
+  for (const v of vaults) {
+    log(`  - "${v.name}": encryption password ${vaultPassword(v) ? "detected" : "not set (assuming standard encryption)"}`);
+  }
   for (const v of vaults) {
     const dir = await setupVault(v);
     startSync(dir);

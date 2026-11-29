@@ -4,7 +4,13 @@ services:
     # build: { context: ., dockerfile: agent/Dockerfile }   # build locally instead
     restart: unless-stopped
     environment:
-      OBSIDIAN_VAULTS: "My Vault"          # CSV or JSON: ["A",{"name":"B","password":"e2e-pw"}]
+      # Remote Obsidian Sync vault(s) to sync and watch: exact vault names, comma separated.
+      # List yours with `docker compose run --rm agent ob sync-list-remote`.
+      #   One vault:  OBSIDIAN_VAULTS: "My Vault"       Several: OBSIDIAN_VAULTS: "Work,Personal"
+      # For an end-to-end encrypted vault also set VAULT_PASSWORD_<NAME>, where <NAME> is the vault
+      # name in UPPER CASE with every non-letter/digit replaced by "_" ("My Vault" -> MY_VAULT):
+      # VAULT_PASSWORD_MY_VAULT: ${VAULT_PASSWORD_MY_VAULT:-}     # value goes in .env
+      OBSIDIAN_VAULTS: "My Vault"
       DEBOUNCE_SECONDS: "10"
       # OPENCODE_MODEL: anthropic/claude-sonnet-4-5
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

@@ -83,7 +83,8 @@ Open `docker-compose.yml` and set `OBSIDIAN_VAULTS` to the **exact names of your
 
 ```yaml
 environment:
-  OBSIDIAN_VAULTS: "My Vault"
+  OBSIDIAN_VAULTS: "My Vault"                # one vault
+  # OBSIDIAN_VAULTS: "Work,Personal"          # several vaults
 ```
 
 You can look up the names in step 4 with `ob sync-list-remote`. See [Configuration](#configuration) for every option.
@@ -118,7 +119,7 @@ docker compose logs -f agent
 
 On first start the agent runs `ob sync-setup` for each vault and starts syncing into `/vaults/<vault name>` inside the container. The first sync of a large vault can take a while. You should see `watching /vaults/<name>` in the logs.
 
-If a vault is end-to-end encrypted, supply its password (see `OBSIDIAN_VAULTS` and `VAULT_PASSWORD_<NAME>` below).
+If a vault is end-to-end encrypted, set `VAULT_PASSWORD_<NAME>` (see [Configuration](#configuration)).
 
 ### Step 6: Try it
 
@@ -190,8 +191,8 @@ All options are environment variables of the `agent` service in `docker-compose.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `OBSIDIAN_VAULTS` | *(required)* | Which vaults to sync and watch. Either a comma separated list of remote vault names, `Work,Personal`, or a JSON array that also allows an end-to-end encryption password per vault: `["Work", {"name": "Personal", "password": "secret"}]`. Names must match your remote vault names exactly. |
-| `VAULT_PASSWORD_<NAME>` | none | Alternative way to give an E2E encryption password. `<NAME>` is the vault name in upper case with non-alphanumeric characters replaced by `_`, for example `VAULT_PASSWORD_MY_VAULT`. Only needed for end-to-end encrypted vaults. |
+| `OBSIDIAN_VAULTS` | *(required)* | Which remote Obsidian Sync vaults to sync and watch: exact vault names, comma separated. One vault: `My Vault`. Several: `Work,Personal`. List your remote vault names with `ob sync-list-remote`. Each vault is synced to `/vaults/<name>`. |
+| `VAULT_PASSWORD_<NAME>` | none | End-to-end encryption password for one vault. `<NAME>` is the vault name in upper case with every non-alphanumeric character replaced by `_`: `My Vault` becomes `VAULT_PASSWORD_MY_VAULT`, `nerdbynature.nl` becomes `VAULT_PASSWORD_NERDBYNATURE_NL`. Add it under `environment:` as `VAULT_PASSWORD_MY_VAULT: ${VAULT_PASSWORD_MY_VAULT:-}` and put the value in `.env`. Only needed for end-to-end encrypted vaults. |
 | `DEBOUNCE_SECONDS` | `10` | How long a note must be unchanged before the agent processes it. Increase this if you type slowly. A change made while the agent is working is always processed afterwards. |
 | `OPENCODE_MODEL` | opencode default | Model in `provider/model` form, e.g. `anthropic/claude-sonnet-4-5`. |
 | `OPENCODE_CMD` | `opencode` | The command used to run the agent. Change it only for a custom wrapper. |
@@ -341,7 +342,7 @@ Answering does not hand the note back. Add `#inline-ai` again. This lets you ans
 
 ### Does it work with Obsidian Sync end-to-end encryption?
 
-Yes. Provide the vault password through `OBSIDIAN_VAULTS` (JSON form) or `VAULT_PASSWORD_<NAME>`. It is stored only in the container's environment and volume.
+Yes. Provide the vault password with `VAULT_PASSWORD_<NAME>`. It is stored only in the container's environment and volume.
 
 ### Can I process only some blocks and not others?
 
