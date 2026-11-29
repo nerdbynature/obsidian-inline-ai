@@ -1,7 +1,8 @@
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, copyFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import chokidar from "chokidar";
 import { hasInlineAiTag } from "./tag.js";
@@ -90,7 +91,18 @@ function watchVault(dir: string) {
   log("watching", dir);
 }
 
+/** Copy the bundled skill into opencode's global config dir (survives user-mounted config dirs and volume reuse). */
+function installSkill() {
+  const src = process.env.SKILL_SRC ?? "/opt/inline-ai/skill/SKILL.md";
+  const cfg = process.env.OPENCODE_CONFIG_HOME ?? path.join(os.homedir(), ".config", "opencode");
+  const dest = path.join(cfg, "skills", "obsidian-inline-ai");
+  mkdirSync(dest, { recursive: true });
+  copyFileSync(src, path.join(dest, "SKILL.md"));
+  log("skill installed in", dest);
+}
+
 async function main() {
+  installSkill();
   const vaults = parseVaults(process.env.OBSIDIAN_VAULTS);
   if (!vaults.length) { log("OBSIDIAN_VAULTS is empty"); process.exit(1); }
   for (const v of vaults) {

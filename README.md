@@ -103,7 +103,7 @@ Follow the prompts (account email, password, 2FA code if enabled). To list the v
 docker compose run --rm agent ob sync-list-remote
 ```
 
-If your LLM provider uses a login instead of an API key, also run:
+If your LLM provider uses a login instead of an API key (see [Setting up opencode](#setting-up-opencode)), also run:
 
 ```bash
 docker compose run --rm agent opencode auth login
@@ -204,17 +204,54 @@ All options are environment variables of the `agent` service in `docker-compose.
 | Volume | Purpose |
 |--------|---------|
 | `vaults` → `/vaults` | The synced copy of your vaults. |
-| `home` → `/root` | Your `ob login` session and opencode state. Delete it and you must log in again. |
+| `home` → `/root` | Your `ob login` session, opencode login and state. Delete it and you must log in again. |
 
-### Custom opencode configuration
+### Setting up opencode
 
-To change providers, models, permissions or add MCP servers, mount your own opencode config by uncommenting this line in `docker-compose.yml`:
+opencode is the agent that does the actual work. It needs two things: **credentials** for an LLM provider and, optionally, **configuration** (model, rules, MCP servers).
+
+**1. Credentials.** Pick one:
+
+- **API key (simplest):** put e.g. `ANTHROPIC_API_KEY=...` or `OPENAI_API_KEY=...` in `.env`. Compose passes it to the container.
+- **Login:** run `docker compose run --rm agent opencode auth login` and follow the prompts. The credentials are stored in the `home` volume, so you do this once.
+
+**2. Model.** Set `OPENCODE_MODEL` in `docker-compose.yml`, for example `anthropic/claude-sonnet-4-5`. Run `docker compose run --rm agent opencode models` to list the available `provider/model` names. Without it, opencode uses its own default.
+
+**3. Custom configuration (optional).** Create a folder next to `docker-compose.yml` and mount it as opencode's global config directory:
 
 ```yaml
-- ./opencode.json:/root/.config/opencode/opencode.json:ro
+volumes:
+  - ./opencode:/root/.config/opencode
 ```
 
-See the [opencode documentation](https://opencode.ai/docs) for the file format.
+Put your files in it:
+
+```
+opencode/
+├── opencode.json    # model, providers, permissions, MCP servers
+├── AGENTS.md        # global rules, e.g. "Always answer in Dutch", "Use ISO dates"
+├── agents/          # custom agents
+└── command/         # custom commands
+```
+
+A small `opencode.json` that adds an MCP server run with `uvx`, and limits what the agent may do:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "anthropic/claude-sonnet-4-5",
+  "permission": { "bash": "deny" },
+  "mcp": {
+    "fetch": { "type": "local", "command": ["uvx", "mcp-server-fetch"] }
+  }
+}
+```
+
+`uvx` and `npx` are available in the image. See the [opencode docs](https://opencode.ai/docs/config/) for all options.
+
+**Where the skill goes.** The `obsidian-inline-ai` skill is built into the image and copied into `~/.config/opencode/skills/obsidian-inline-ai/` every time the container starts. This means it also works when you mount your own config folder, and image updates always refresh it. Do not edit that copy; it is overwritten on start.
+
+**Why not `/vaults/.opencode`?** The agent runs inside each vault folder (`/vaults/<name>`), so project-level config would have to live in `/vaults/<name>/opencode.json` or `/vaults/<name>/.opencode/`, not in `/vaults/.opencode`. The global config mount above is easier: it is one place for all vaults, it survives re-syncs, and it can be edited on the host. If you want different settings per vault, put an `opencode.json` in that vault's folder inside the `vaults` volume.
 
 ### Sync behaviour
 
@@ -274,7 +311,7 @@ No. It runs in a container on a server and syncs through Obsidian Sync, so your 
 
 ### Which LLM does it use?
 
-Whatever opencode is configured with: set `OPENCODE_MODEL` and the matching API key, or mount an `opencode.json`. Local models work if opencode can reach them.
+Whatever opencode is configured with: set `OPENCODE_MODEL` and the matching API key, or mount an opencode config folder (see [Setting up opencode](#setting-up-opencode)). Local models work if opencode can reach them.
 
 ### Why did the agent not pick up my note?
 
@@ -290,7 +327,13 @@ The agent re-reads the note before writing, and your change is detected and proc
 
 ### Can the agent break or delete my notes?
 
-It can edit and create notes in the listed vaults, and the skill tells it to make minimal edits. Back up your vault, keep file recovery on, and use Sync version history. You can restrict what opencode may do in a mounted `opencode.json`.
+It can edit and create notes in the listed vaults, and the skill tells it to make minimal edits. Back up your vault, keep file recovery on, and use Sync version history. You can restrict what opencode may do with `permission` rules in `opencode.json` (see [Setting up opencode](#setting-up-opencode)).
+
+### What happens if the container was down, or missed changes?
+
+Nothing is lost. When the container starts, it scans every note in the vault and processes each one that still has `#inline-ai`. Changes that Obsidian Sync delivers after the restart are picked up as they arrive. A note is only ever handed over through its tag, so a note that was tagged while the agent was offline is simply processed on the next start.
+
+One caveat: if opencode itself fails on a note (bad API key, provider outage), the tag stays on the note and it is not retried until the note changes or the container restarts. Check `docker compose logs agent`.
 
 ### The agent asked a question and nothing happens after I answered.
 
@@ -310,11 +353,19 @@ The agent edits files in your vault and can create or change other notes. Keep O
 
 ## Development
 
-```bash
-cd agent  && npm install && npm test
-cd plugin && npm install && npm test && npm run build
-docker build -f agent/Dockerfile -t inline-ai-agent .   # run from the repo root
-```
+A `Makefile` wraps the common tasks (run `make help`):
+
+| Command | What it does |
+|---------|--------------|
+| `make install` | Install dependencies for agent and plugin. |
+| `make test` | Run all tests. |
+| `make plugin` / `make agent` / `make build` | Build the plugin bundle, the agent, or both. |
+| `make docker` | Build the agent image locally. |
+| `make docker-run` | Build and run the agent with docker compose. |
+| `make plugin-install VAULT=/path/to/vault` | Build the plugin and copy it into a vault. |
+| `make bump VERSION=0.2.0` | Set the plugin version in `manifest.json` and `package.json`. |
+| `make release VERSION=0.2.0` | Bump, test, commit, tag and push, which triggers the CI release. |
+| `make clean` | Remove build output. |
 
 ### Releases and CI
 
@@ -326,11 +377,4 @@ GitHub Actions workflows in `.github/workflows/`:
 | `agent-image.yml` | pushes to `main` that touch `agent/` or `skill/`, tags `v*` | Builds a multi-arch image and pushes it to `ghcr.io/nerdbynature/obsidian-inline-ai-agent`. |
 | `release.yml` | tags `v*` | Builds the plugin and creates a GitHub release with `main.js`, `manifest.json`, `styles.css` and a zip. |
 
-To release: set the same version in `plugin/manifest.json` and `plugin/package.json`, commit, then:
-
-```bash
-git tag v0.2.0
-git push origin v0.2.0
-```
-
-The release workflow fails if the tag does not match `manifest.json`. After the first image push, make the GHCR package public under the repository's **Packages** settings so others can pull it without logging in.
+To release, run `make release VERSION=0.2.0` from a clean `main` branch. It bumps the version, runs the tests, commits, tags `v0.2.0` and pushes. The release workflow fails if the tag does not match `manifest.json`. After the first image push, make the GHCR package public under the repository's **Packages** settings so others can pull it without logging in.

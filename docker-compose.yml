@@ -11,5 +11,6 @@ services:
     volumes:
       - vaults:/vaults
       - home:/root          # persists `ob login` session + opencode state
-      # - ./opencode.json:/root/.config/opencode/opencode.json:ro
+      # opencode config (opencode.json, AGENTS.md, agents/, MCP servers, ...). See README "Setting up opencode".
+      # - ./opencode:/root/.config/opencode
 volumes: { vaults: {}, home: {} }
