@@ -1,1 +1,9 @@
-{ "id": "inline-ai", "name": "Inline AI", "version": "0.1.1", "minAppVersion": "1.5.0", "description": "Renders comment and question codeblocks used to talk to your inline AI agent.", "author": "Chris Luttikhuis", "isDesktopOnly": false }
+{
+  "id": "inline-ai",
+  "name": "Inline AI",
+  "version": "0.1.1",
+  "minAppVersion": "1.5.0",
+  "description": "Renders comment and question codeblocks used to talk to your inline AI agent.",
+  "author": "Chris Luttikhuis",
+  "isDesktopOnly": false
+}

@@ -59,7 +59,6 @@ export default class InlineAIPlugin extends Plugin {
         const ok = row.createEl("button", { text: q.answer ? "Update answer" : "Answer", cls: "mod-cta" });
         ok.onclick = () => { ok.setText("Saving…"); ok.disabled = true; submit(); setTimeout(() => { ok.setText("Answer"); ok.disabled = false; }, 1500); };
       }
-      if (q.answer) box.createDiv({ cls: "inline-ai-status", text: `✓ Answered: ${q.answer}` });
     });
 
     this.addCommand({ id: "insert-comment", name: "Insert comment block", editorCallback: (ed) => ed.replaceSelection("```comment\n\n```\n") });

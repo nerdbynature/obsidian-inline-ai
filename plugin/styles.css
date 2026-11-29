@@ -12,4 +12,12 @@
 .inline-ai-options button { align-self: flex-start; }
 .inline-ai-input { width: 100%; }
 .inline-ai-answer { justify-content: flex-end; }
-.inline-ai-status { margin-top: 6px; font-size: var(--font-smaller); color: var(--color-green); }
+
+/* Mobile: compact, options flow in a row, 16px inputs (avoids iOS zoom-on-focus) */
+.is-mobile .inline-ai { padding: 6px 8px; }
+.is-mobile .inline-ai-options { flex-direction: row; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.is-mobile .inline-ai-options button { width: auto; max-width: 100%; height: auto; min-height: 0; padding: 4px 10px; font-size: var(--font-ui-small); white-space: normal; text-align: left; }
+.is-mobile .inline-ai-input { flex: 1 1 100%; font-size: 16px; }
+.is-mobile .inline-ai-textarea { font-size: 16px; }
+.is-mobile .inline-ai-answer { margin-top: 4px; }
+.is-mobile .inline-ai-answer button { height: auto; min-height: 0; padding: 3px 10px; font-size: var(--font-ui-smaller); }
