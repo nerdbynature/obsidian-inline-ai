@@ -1,7 +1,10 @@
-import { MarkdownPostProcessorContext, Notice, Plugin, TFile } from "obsidian";
+import { MarkdownPostProcessorContext, MarkdownView, Notice, Plugin, TFile, getAllTags } from "obsidian";
 import { parseQuestion, setAnswer } from "./parse";
 
 export default class InlineAIPlugin extends Plugin {
+  /** Set by the insert command so the next rendered empty comment grabs focus. */
+  private focusNewComment = false;
+
   async onload() {
     this.registerMarkdownCodeBlockProcessor("comment", (src, el, ctx) => {
       const box = el.createDiv({ cls: "inline-ai inline-ai-comment" });
@@ -12,6 +15,13 @@ export default class InlineAIPlugin extends Plugin {
       const fit = () => { area.style.height = "auto"; area.style.height = area.scrollHeight + "px"; };
       area.addEventListener("input", fit);
       setTimeout(fit, 0);
+      if (this.focusNewComment && !original) {
+        this.focusNewComment = false;
+        // The widget may not be attached to the editor yet: retry briefly.
+        let tries = 0;
+        const grab = () => { if (area.isConnected) area.focus(); else if (tries++ < 20) setTimeout(grab, 50); };
+        setTimeout(grab, 0);
+      }
       // Save on blur (saving re-renders the block, so not on every keystroke).
       area.addEventListener("blur", () => {
         const text = area.value.replace(/```/g, "'''").replace(/\s+$/, "");
@@ -61,8 +71,41 @@ export default class InlineAIPlugin extends Plugin {
       }
     });
 
-    this.addCommand({ id: "insert-comment", name: "Insert comment block", editorCallback: (ed) => ed.replaceSelection("```comment\n\n```\n") });
+    // Banner at the top of notes tagged #inline-ai (frontmatter or inline).
+    const refresh = () => this.app.workspace.getLeavesOfType("markdown").forEach((l) => this.updateBanner(l.view));
+    this.registerEvent(this.app.metadataCache.on("changed", refresh));
+    this.registerEvent(this.app.workspace.on("layout-change", refresh));
+    this.registerEvent(this.app.workspace.on("file-open", refresh));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", refresh));
+    this.app.workspace.onLayoutReady(refresh);
+
+    this.addCommand({ id: "insert-comment", name: "Insert comment block", editorCallback: (ed) => {
+      this.focusNewComment = true;
+      setTimeout(() => (this.focusNewComment = false), 3000); // don't steal focus from later renders
+      ed.replaceSelection("```comment\n\n```\n");
+    } });
     this.addCommand({ id: "insert-tag", name: "Insert #inline-ai tag", editorCallback: (ed) => ed.replaceSelection("#inline-ai ") });
+  }
+
+  onunload() {
+    document.querySelectorAll(".inline-ai-banner").forEach((el) => el.remove());
+  }
+
+  private updateBanner(view: unknown) {
+    if (!(view instanceof MarkdownView)) return;
+    const parent = view.contentEl.parentElement;
+    if (!parent) return;
+    const existing = parent.querySelector(":scope > .inline-ai-banner");
+    const cache = view.file ? this.app.metadataCache.getFileCache(view.file) : null;
+    const tagged = !!cache && (getAllTags(cache) ?? []).some((t) => t.toLowerCase() === "#inline-ai");
+    if (!tagged) return void existing?.remove();
+    if (existing) return;
+    const banner = createDiv({ cls: "inline-ai-banner", attr: { role: "status" } });
+    banner.createSpan({ cls: "inline-ai-pulse" });
+    const text = banner.createDiv({ cls: "inline-ai-banner-text" });
+    text.createSpan({ cls: "inline-ai-banner-title", text: "Inline AI will process this note" });
+    text.createSpan({ cls: "inline-ai-banner-detail", text: "Keep editing: it starts after you pause. Remove #inline-ai to hold it back." });
+    parent.insertBefore(banner, view.contentEl);
   }
 
   private async writeBody(el: HTMLElement, ctx: MarkdownPostProcessorContext, transform: (body: string) => string) {

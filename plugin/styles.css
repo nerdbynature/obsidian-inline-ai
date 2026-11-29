@@ -21,3 +21,14 @@
 .is-mobile .inline-ai-textarea { font-size: 16px; }
 .is-mobile .inline-ai-answer { margin-top: 4px; }
 .is-mobile .inline-ai-answer button { height: auto; min-height: 0; padding: 3px 10px; font-size: var(--font-ui-smaller); }
+
+/* Banner for notes tagged #inline-ai */
+.inline-ai-banner { display: flex; align-items: center; gap: 10px; margin: 6px var(--size-4-4) 0; padding: 6px 12px; border-radius: 8px; font-size: var(--font-ui-small); color: var(--text-normal); background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-primary)); border: 1px solid color-mix(in srgb, var(--interactive-accent) 40%, transparent); }
+.inline-ai-banner-text { display: flex; flex-wrap: wrap; column-gap: 8px; min-width: 0; }
+.inline-ai-banner-title { font-weight: var(--font-semibold); }
+.inline-ai-banner-detail { color: var(--text-muted); }
+.inline-ai-pulse { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--interactive-accent); animation: inline-ai-pulse 1.8s ease-in-out infinite; }
+@keyframes inline-ai-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .inline-ai-pulse { animation: none; } }
+.is-mobile .inline-ai-banner { margin: 4px 8px 0; padding: 4px 10px; font-size: var(--font-ui-smaller); }
+.is-mobile .inline-ai-banner-detail { display: none; }
