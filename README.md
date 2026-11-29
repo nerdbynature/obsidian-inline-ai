@@ -253,16 +253,22 @@ A small `opencode.json` that adds an MCP server run with `uvx`, and limits what 
 
 #### Restricting the agent
 
-By default opencode runs its `build` agent, which can use every tool (read, edit, write, search, shell commands, web access). For note processing you usually want less. Create a custom agent in your mounted config folder, `opencode/agents/inline-ai.md`:
+By default opencode runs its `build` agent, which can use every tool (read, edit, write, search, shell commands, web access). For note processing you want less. Create a custom agent in your mounted config folder, `opencode/agents/inline-ai.md`:
 
 ```markdown
 ---
 description: Processes inline-ai blocks in Obsidian notes
 mode: primary
 permission:
-  edit: allow
+  read: allow
+  edit: allow          # covers edit, write and patch
+  glob: allow
+  grep: allow
+  list: allow
+  skill: allow         # needed to load the obsidian-inline-ai skill
   bash: deny
   webfetch: deny
+  external_directory: deny
 ---
 You edit Markdown notes in an Obsidian vault. Follow the obsidian-inline-ai skill.
 Only read and change files inside the current vault. Keep edits minimal.
@@ -273,6 +279,12 @@ Then select it in `docker-compose.yml`:
 ```yaml
 OPENCODE_AGENT: inline-ai
 ```
+
+**What must be allowed.** The skill only needs to read, search and edit files in the vault, and to load itself. It needs **no shell access**, so `bash: deny` is fine and nothing has to be whitelisted there. Runs are non-interactive, so a permission set to `ask` is rejected automatically (you see "permission requested … auto-rejecting" in the logs). Set every tool you care about explicitly to `allow` or `deny`. If you see that log line, the permission named in it is the one to allow.
+
+If you later want to allow only a few specific commands, use a pattern list instead of a single value, for example `bash: { "*": "deny", "git diff *": "allow" }`.
+
+**Concurrent edits.** The skill tells the agent to read the note once and change it with targeted edits instead of rewriting the whole file. An edit fails when the text changed in the meantime, so changes you make while the agent is working are not overwritten, and the note is processed again after the run.
 
 Check the [opencode agent docs](https://opencode.ai/docs/agents/) for the exact option names in your opencode version. The startup log shows which agent is used (`running agent on … (agent: inline-ai)`).
 

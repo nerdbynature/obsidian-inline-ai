@@ -52,6 +52,6 @@ A question is **answered** when text follows `A:` (a letter `a`-`d`, or free tex
 2. Default: apply the result directly in the note (or other notes) and **remove the processed block**. Only keep your reply inside the block when that is the natural result (e.g. a short answer); never leave a block that would be processed again.
 3. Never modify unanswered `question` blocks. If you need clarification, add a new `question` block next to the relevant text instead of guessing.
 4. Preserve everything else in the note exactly: frontmatter, formatting, links. Make minimal edits.
-5. Re-read the file immediately before writing; the user may have edited it via sync while you worked. Never overwrite their changes.
+5. Read the note once. Do NOT re-read it just to check that it is unchanged. Apply changes with targeted `edit` replacements (exact old text -> new text), never by rewriting the whole file with `write`: an edit fails if the text changed meanwhile, which protects the user's concurrent edits. If an edit fails, re-read the note once and redo that edit. Whole-file writes are only for creating new notes.
 6. Tag handling: `#inline-ai` (inline or frontmatter `tags`) means "ready for the agent". When finished, remove it. If you added `question` blocks, the user answers them and re-adds the tag to hand the note back.
 7. Only touch files inside the current vault. Do not run shell commands unrelated to editing notes.
