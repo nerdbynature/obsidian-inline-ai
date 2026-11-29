@@ -13,6 +13,7 @@ services:
       OBSIDIAN_VAULTS: "My Vault"
       DEBOUNCE_SECONDS: "10"
       # OPENCODE_MODEL: anthropic/claude-sonnet-4-5
+      # OPENCODE_AGENT: inline-ai     # custom opencode agent (default: opencode's "build"), see README
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       - vaults:/vaults

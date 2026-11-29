@@ -195,6 +195,7 @@ All options are environment variables of the `agent` service in `docker-compose.
 | `VAULT_PASSWORD_<NAME>` | none | End-to-end encryption password for one vault. `<NAME>` is the vault name in upper case with every non-alphanumeric character replaced by `_`: `My Vault` becomes `VAULT_PASSWORD_MY_VAULT`, `nerdbynature.nl` becomes `VAULT_PASSWORD_NERDBYNATURE_NL`. Add it under `environment:` as `VAULT_PASSWORD_MY_VAULT: ${VAULT_PASSWORD_MY_VAULT:-}` and put the value in `.env`. Only needed for end-to-end encrypted vaults. |
 | `DEBOUNCE_SECONDS` | `10` | How long a note must be unchanged before the agent processes it. Increase this if you type slowly. A change made while the agent is working is always processed afterwards. |
 | `OPENCODE_MODEL` | opencode default | Model in `provider/model` form, e.g. `anthropic/claude-sonnet-4-5`. |
+| `OPENCODE_AGENT` | opencode default (`build`) | Name of the opencode agent that processes notes. The built-in `build` agent can use every tool, including shell commands. Set this to a custom agent to restrict it, see [Restricting the agent](#restricting-the-agent). |
 | `OPENCODE_CMD` | `opencode` | The command used to run the agent. Change it only for a custom wrapper. |
 | `DEVICE_NAME` | `inline-ai-agent` | Name shown in Obsidian's sync version history for changes made by the agent. |
 | `VAULTS_DIR` | `/vaults` | Where vaults live inside the container. Normally leave as is. |
@@ -249,6 +250,31 @@ A small `opencode.json` that adds an MCP server run with `uvx`, and limits what 
 ```
 
 `uvx` and `npx` are available in the image. See the [opencode docs](https://opencode.ai/docs/config/) for all options.
+
+#### Restricting the agent
+
+By default opencode runs its `build` agent, which can use every tool (read, edit, write, search, shell commands, web access). For note processing you usually want less. Create a custom agent in your mounted config folder, `opencode/agents/inline-ai.md`:
+
+```markdown
+---
+description: Processes inline-ai blocks in Obsidian notes
+mode: primary
+permission:
+  edit: allow
+  bash: deny
+  webfetch: deny
+---
+You edit Markdown notes in an Obsidian vault. Follow the obsidian-inline-ai skill.
+Only read and change files inside the current vault. Keep edits minimal.
+```
+
+Then select it in `docker-compose.yml`:
+
+```yaml
+OPENCODE_AGENT: inline-ai
+```
+
+Check the [opencode agent docs](https://opencode.ai/docs/agents/) for the exact option names in your opencode version. The startup log shows which agent is used (`running agent on … (agent: inline-ai)`).
 
 **Where the skill goes.** The `obsidian-inline-ai` skill is built into the image and copied into `~/.config/opencode/skills/obsidian-inline-ai/` every time the container starts. This means it also works when you mount your own config folder, and image updates always refresh it. Do not edit that copy; it is overwritten on start.
 

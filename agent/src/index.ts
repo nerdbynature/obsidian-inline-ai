@@ -11,6 +11,7 @@ const sh = promisify(execFile);
 const VAULTS_DIR = process.env.VAULTS_DIR ?? "/vaults";
 const DEBOUNCE_MS = Number(process.env.DEBOUNCE_SECONDS ?? 10) * 1000;
 const OPENCODE_CMD = process.env.OPENCODE_CMD ?? "opencode";
+const OPENCODE_AGENT = process.env.OPENCODE_AGENT; // opencode agent name; unset = opencode default ("build")
 const OPENCODE_MODEL = process.env.OPENCODE_MODEL; // e.g. anthropic/claude-sonnet-4-5
 const DEVICE_NAME = process.env.DEVICE_NAME ?? "inline-ai-agent";
 
@@ -65,11 +66,13 @@ function startSync(dir: string) {
 function runAgent(dir: string, file: string): Promise<void> {
   const rel = path.relative(dir, file);
   const prompt =
-    `Use the obsidian-inline-ai skill to process the note "${rel}" in this vault. ` +
-    `Handle all comment blocks and answered question blocks, then remove the #inline-ai tag.`;
-  const args = ["run", ...(OPENCODE_MODEL ? ["--model", OPENCODE_MODEL] : []), prompt];
+    `Use the obsidian-inline-ai skill to process the note "${file}" (vault root: "${dir}", path in vault: "${rel}"). ` +
+    `Work only inside the vault root. Handle all comment blocks and answered question blocks, then remove the #inline-ai tag.`;
+  // --dir + PWD + cwd: make sure opencode's project directory is the vault, not this process' /app
+  const args = ["run", "--dir", dir, ...(OPENCODE_AGENT ? ["--agent", OPENCODE_AGENT] : []), ...(OPENCODE_MODEL ? ["--model", OPENCODE_MODEL] : []), prompt];
+  log("running agent on", rel, "in", dir, `(agent: ${OPENCODE_AGENT ?? "opencode default"})`);
   return new Promise((resolve) => {
-    const p = spawn(OPENCODE_CMD, args, { cwd: dir, stdio: "inherit" });
+    const p = spawn(OPENCODE_CMD, args, { cwd: dir, env: { ...process.env, PWD: dir }, stdio: "inherit" });
     p.on("exit", (c) => { log("agent done", rel, "code", c); resolve(); });
     p.on("error", (e) => { log("agent failed", e.message); resolve(); });
   });
